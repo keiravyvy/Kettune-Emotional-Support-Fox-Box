@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emotion Fox</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 2em;
+        }
+
+        .animation-container {
+            width: 100%;
+            height: 300px;
+            background: #f5f5f5;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .animation-container img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .emotion-label {
+            text-align: center;
+            font-size: 1.5em;
+            color: #333;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .status-label {
+            text-align: center;
+            font-size: 1em;
+            color: #666;
+            margin-bottom: 20px;
+            min-height: 24px;
+        }
+
+        .control-btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.2em;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            color: white;
+        }
+
+        .control-btn.start {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .control-btn.stop {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        .control-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .calibration-progress {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .calibration-progress.active {
+            display: block;
+        }
+
+        .calibration-progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s;
+            width: 0%;
+        }
+
+        .debug-info {
+            margin-top: 15px;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            font-size: 0.85em;
+            color: #666;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .upload-section {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 10px;
+        }
+
+        .upload-section h3 {
+            margin-bottom: 10px;
+            color: #667eea;
+            font-size: 1.1em;
+        }
+
+        .file-input-group {
+            margin-bottom: 10px;
+        }
+
+        .file-input-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .file-input-group input {
+            width: 100%;
+            padding: 8px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🦊 Emotion Fox</h1>
+        
+        <div class="animation-container">
+            <img id="foxAnimation" src="" alt="Fox Animation">
+        </div>
+
+        <div class="emotion-label" id="emotionLabel">Neutral (Sleeping)</div>
+        <div class="status-label" id="statusLabel">Upload your fox GIFs below</div>
+
+        <div class="calibration-progress" id="calibrationProgress">
+            <div class="calibration-progress-bar" id="calibrationBar"></div>
+        </div>
+
+        <button class="control-btn start" id="controlBtn" onclick="toggleListening()">
+            Start Listening
+        </button>
+
+        <div class="upload-section">
+            <h3>Upload Fox Animations</h3>
+            <div class="file-input-group">
+                <label>😴 Neutral (Sleeping):</label>
+                <input type="file" accept="image/gif" onchange="uploadAnimation('neutral', this)">
+            </div>
+            <div class="file-input-group">
+                <label>😊 Happy (Dancing):</label>
+                <input type="file" accept="image/gif" onchange="uploadAnimation('happy', this)">
+            </div>
+            <div class="file-input-group">
+                <label>😢 Sad (Listening):</label>
+                <input type="file" accept="image/gif" onchange="uploadAnimation('sad', this)">
+            </div>
+            <div class="file-input-group">
+                <label>😠 Angry (Scared):</label>
+                <input type="file" accept="image/gif" onchange="uploadAnimation('angry', this)">
+            </div>
+        </div>
+
+        <div class="debug-info" id="debugInfo">Debug info will appear here...</div>
+    </div>
+
+    <script>
+        // Store animations
+        const animations = {
+            neutral: null,
+            happy: null,
+            sad: null,
+            angry: null
+        };
+
+        // Audio context and analysis
+        let audioContext;
+        let analyser;
+        let microphone;
+        let isListening = false;
+        let isCalibrating = false;
+        let baselineFeatures = null;
+        let animationInterval;
+
+        // Baseline features for calibration
+        const calibrationData = {
+            energy: [],
+            zcr: [],
+            brightness: [],
+            pitch: []
+        };
+
+        function uploadAnimation(emotion, input) {
+            const file = input.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    animations[emotion] = e.target.result;
+                    updateStatus(`Uploaded ${emotion} animation!`);
+                    
+                    // Show neutral by default if it's uploaded
+                    if (emotion === 'neutral' && !isListening) {
+                        updateEmotion('neutral');
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        async function toggleListening() {
+            if (!isListening) {
+                await startListening();
+            } else {
+                stopListening();
+            }
+        }
+
+        async function startListening() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 2048;
+                microphone = audioContext.createMediaStreamSource(stream);
+                microphone.connect(analyser);
+
+                isListening = true;
+                document.getElementById('controlBtn').textContent = 'Calibrating...';
+                document.getElementById('controlBtn').className = 'control-btn stop';
+                document.getElementById('controlBtn').disabled = true;
+
+                // Start calibration
+                await calibrate();
+
+                // Start emotion detection
+                document.getElementById('controlBtn').textContent = 'Stop Listening';
+                document.getElementById('controlBtn').disabled = false;
+                detectEmotion();
+
+            } catch (error) {
+                console.error('Error accessing microphone:', error);
+                updateStatus('Error: Could not access microphone');
+            }
+        }
+
+        function stopListening() {
+            isListening = false;
+            
+            if (microphone) {
+                microphone.disconnect();
+                microphone.mediaStream.getTracks().forEach(track => track.stop());
+            }
+            if (audioContext) {
+                audioContext.close();
+            }
+
+            document.getElementById('controlBtn').textContent = 'Start Listening';
+            document.getElementById('controlBtn').className = 'control-btn start';
+            document.getElementById('calibrationProgress').classList.remove('active');
+            
+            updateEmotion('neutral');
+            updateStatus('Stopped listening');
+        }
+
+        async function calibrate() {
+            isCalibrating = true;
+            const calibrationDuration = 3000; // 3 seconds
+            const startTime = Date.now();
+            
+            document.getElementById('calibrationProgress').classList.add('active');
+            updateStatus('Calibrating... Please speak normally for 3 seconds');
+
+            // Collect baseline data
+            calibrationData.energy = [];
+            calibrationData.zcr = [];
+            calibrationData.brightness = [];
+            calibrationData.pitch = [];
+
+            while (Date.now() - startTime < calibrationDuration) {
+                const features = extractFeatures();
+                if (features) {
+                    calibrationData.energy.push(features.energy);
+                    calibrationData.zcr.push(features.zcr);
+                    calibrationData.brightness.push(features.brightness);
+                    calibrationData.pitch.push(features.pitch);
+                }
+
+                // Update progress bar
+                const progress = ((Date.now() - startTime) / calibrationDuration) * 100;
+                document.getElementById('calibrationBar').style.width = progress + '%';
+
+                await sleep(100);
+            }
+
+            // Calculate baseline (median values)
+            baselineFeatures = {
+                energy: median(calibrationData.energy),
+                zcr: median(calibrationData.zcr),
+                brightness: median(calibrationData.brightness),
+                pitch: median(calibrationData.pitch)
+            };
+
+            isCalibrating = false;
+            document.getElementById('calibrationProgress').classList.remove('active');
+            updateStatus('Calibration complete! Now detecting emotions...');
+            
+            addDebug(`Baseline: Energy=${baselineFeatures.energy.toFixed(4)}, ZCR=${baselineFeatures.zcr.toFixed(4)}, Brightness=${baselineFeatures.brightness.toFixed(1)}`);
+        }
+
+        function extractFeatures() {
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            const timeData = new Float32Array(bufferLength);
+            
+            analyser.getByteFrequencyData(dataArray);
+            analyser.getFloatTimeDomainData(timeData);
+
+            // Energy (RMS)
+            let sumSquares = 0;
+            for (let i = 0; i < timeData.length; i++) {
+                sumSquares += timeData[i] * timeData[i];
+            }
+            const energy = Math.sqrt(sumSquares / timeData.length);
+
+            // Zero Crossing Rate
+            let zeroCrossings = 0;
+            for (let i = 1; i < timeData.length; i++) {
+                if ((timeData[i] >= 0 && timeData[i-1] < 0) || (timeData[i] < 0 && timeData[i-1] >= 0)) {
+                    zeroCrossings++;
+                }
+            }
+            const zcr = zeroCrossings / timeData.length;
+
+            // Spectral Centroid (brightness)
+            let weightedSum = 0;
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                weightedSum += i * dataArray[i];
+                sum += dataArray[i];
+            }
+            const brightness = sum > 0 ? weightedSum / sum : 0;
+
+            // Pitch estimation (simplified - find dominant frequency)
+            let maxVal = 0;
+            let maxIndex = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                if (dataArray[i] > maxVal) {
+                    maxVal = dataArray[i];
+                    maxIndex = i;
+                }
+            }
+            const pitch = maxIndex * (audioContext.sampleRate / analyser.fftSize);
+
+            return { energy, zcr, brightness, pitch };
+        }
+
+        function detectEmotion() {
+            if (!isListening || isCalibrating) return;
+
+            const features = extractFeatures();
+            if (!features || !baselineFeatures) {
+                setTimeout(detectEmotion, 100);
+                return;
+            }
+
+            // Calculate deviations from baseline
+            const energyDev = Math.abs(features.energy - baselineFeatures.energy) / (baselineFeatures.energy + 0.001);
+            const zcrDev = Math.abs(features.zcr - baselineFeatures.zcr) / (baselineFeatures.zcr + 0.001);
+            const brightnessDev = Math.abs(features.brightness - baselineFeatures.brightness) / (baselineFeatures.brightness + 1);
+            const pitchDev = Math.abs(features.pitch - baselineFeatures.pitch) / (baselineFeatures.pitch + 1);
+
+            // Energy increase/decrease
+            const energyIncrease = features.energy > baselineFeatures.energy;
+            const energyChange = features.energy - baselineFeatures.energy;
+
+            addDebug(`Energy: ${features.energy.toFixed(4)} (dev: ${energyDev.toFixed(2)}), ZCR: ${features.zcr.toFixed(4)} (dev: ${zcrDev.toFixed(2)})`);
+
+            let emotion = 'neutral';
+
+            // SAD: Energy drops significantly OR irregular patterns
+            if (energyChange < -0.02 || (energyDev > 0.4 && features.energy < baselineFeatures.energy)) {
+                if (zcrDev > 0.3 || energyDev > 0.5) {
+                    emotion = 'sad';
+                    addDebug('→ SAD: Low/irregular energy (sobbing pattern)');
+                }
+            }
+
+            // ANGRY: High ZCR deviation + energy increase (rough, harsh voice)
+            if (zcrDev > 0.5 && energyIncrease) {
+                if (energyDev > 0.4) {
+                    emotion = 'angry';
+                    addDebug('→ ANGRY: High ZCR + energy (rough voice)');
+                }
+            } else if (energyDev > 0.8 && brightnessDev > 0.5) {
+                emotion = 'angry';
+                addDebug('→ ANGRY: High energy + brightness deviation');
+            }
+
+            // HAPPY: Moderate energy increase with smooth characteristics
+            if (emotion === 'neutral' && energyIncrease) {
+                if (energyDev > 0.3 && energyDev < 0.8) {
+                    if (zcrDev < 0.4) { // Not too rough
+                        emotion = 'happy';
+                        addDebug('→ HAPPY: Moderate energy increase, smooth');
+                    }
+                }
+            }
+
+            // Brightness increase with moderate energy = happy
+            if (emotion === 'neutral' && brightnessDev > 0.4 && energyDev > 0.2 && energyDev < 0.7) {
+                emotion = 'happy';
+                addDebug('→ HAPPY: Brightness + moderate energy');
+            }
+
+            updateEmotion(emotion);
+            setTimeout(detectEmotion, 200); // Check every 200ms for responsive feel
+        }
+
+        function updateEmotion(emotion) {
+            const emotionDescriptions = {
+                happy: 'Happy (Dancing)',
+                sad: 'Sad (Listening)',
+                angry: 'Angry (Scared)',
+                neutral: 'Neutral (Sleeping)'
+            };
+
+            document.getElementById('emotionLabel').textContent = emotionDescriptions[emotion] || emotion;
+            
+            if (animations[emotion]) {
+                document.getElementById('foxAnimation').src = animations[emotion];
+            }
+        }
+
+        function updateStatus(message) {
+            document.getElementById('statusLabel').textContent = message;
+        }
+
+        function addDebug(message) {
+            const debugDiv = document.getElementById('debugInfo');
+            const time = new Date().toLocaleTimeString();
+            debugDiv.innerHTML = `[${time}] ${message}<br>` + debugDiv.innerHTML;
+            
+            // Keep only last 10 messages
+            const lines = debugDiv.innerHTML.split('<br>');
+            if (lines.length > 10) {
+                debugDiv.innerHTML = lines.slice(0, 10).join('<br>');
+            }
+        }
+
+        function median(arr) {
+            if (arr.length === 0) return 0;
+            const sorted = arr.slice().sort((a, b) => a - b);
+            const mid = Math.floor(sorted.length / 2);
+            return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // Set neutral on load
+        updateEmotion('neutral');
+    </script>
+</body>
+</html>
